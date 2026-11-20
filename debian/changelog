@@ -1,3 +1,10 @@
+ios-safari-debug-stack (0.2.5) noble; urgency=medium
+
+  * Apply the SuperSpeed link-power policy through each attached iPad's
+    upstream port and restore its original policy on removal.
+
+ -- AppMana Engineering <engineering@appmana.com>  Fri, 20 Nov 2026 10:07:00 -0800
+
 ios-safari-debug-stack (0.2.4) noble; urgency=medium
 
   * Drop kernel module blacklists for ipheth and apple_mfi_fastcharge so manual

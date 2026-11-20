@@ -1,0 +1,27 @@
+#!/bin/sh
+# Save the port policy across removal of its device-level sysfs link.
+set -eu
+device=$2
+state_dir=/run/ios-safari-debug-stack
+state=$state_dir/${device##*/}.lpm
+case "$1" in
+    add)
+        port=$(readlink -f "$device/port") || exit 0
+        policy=$port/usb3_lpm_permit
+        [ -w "$policy" ] || exit 0
+        original=$(cat "$policy")
+        case "$original" in u1|u2|u1_u2) ;; *) exit 0 ;; esac
+        install -d -m 0755 "$state_dir"
+        printf '%s\n%s\n' "$policy" "$original" > "$state"
+        printf '0\n' > "$policy"
+        ;;
+    remove)
+        [ -f "$state" ] || exit 0
+        { read -r policy && read -r original; } < "$state"
+        if [ -w "$policy" ] && [ "$(cat "$policy")" = 0 ]; then
+            printf '%s\n' "$original" > "$policy"
+        fi
+        rm -f "$state"
+        ;;
+    *) exit 2 ;;
+esac
