@@ -57,7 +57,7 @@ override_dh_auto_install:
 	install -D -m 0644 systemd/10-preserve-pairing.conf $(PKG_DIR)/usr/lib/systemd/system/usbmuxd.service.d/10-ios-safari-preserve-pairing.conf
 	install -D -m 0644 systemd/20-no-start-limit.conf $(PKG_DIR)/usr/lib/systemd/system/usbmuxd.service.d/20-ios-safari-no-start-limit.conf
 	install -D -m 0644 systemd/05-ignore-ipheth.network $(PKG_DIR)/usr/lib/systemd/network/05-ios-safari-ignore-ipheth.network
-	install -D -m 0755 src/ios-safari-ios-link-power $(PKG_DIR)/usr/lib/ios-safari-debug-stack/ios-link-power
+	install -D -m 0755 src/ios-safari-thunderbolt-usb-stability $(PKG_DIR)/usr/lib/ios-safari-debug-stack/thunderbolt-usb-stability
 	install -D -m 0644 udev/38-ios-safari-usb-stability.rules $(PKG_DIR)/usr/lib/udev/rules.d/38-ios-safari-usb-stability.rules
 
 override_dh_installsystemd:

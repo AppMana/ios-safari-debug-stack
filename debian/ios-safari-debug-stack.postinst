@@ -12,28 +12,10 @@ if [ "$1" = "configure" ] && [ -d /run/systemd/system ]; then
     systemctl reset-failed usbmuxd.service 2>/dev/null || true
     udevadm control --reload-rules 2>/dev/null || true
     networkctl reload 2>/dev/null || true
-    for p in /sys/bus/pci/devices/*; do
-        [ -f "$p/vendor" ] && [ -f "$p/device" ] && [ -w "$p/power/control" ] || continue
-        if [ "$(cat "$p/vendor" 2>/dev/null)" = "0x8086" ]; then
-            case "$(cat "$p/device" 2>/dev/null)" in
-                0x15ea|0x15eb|0x15ec)
-                    printf 'on\n' > "$p/power/control" 2>/dev/null || true
-                    ;;
-            esac
-        fi
-    done
-    for t in /sys/bus/thunderbolt/devices/*; do
-        [ -w "$t/power/control" ] && printf 'on\n' > "$t/power/control" 2>/dev/null || true
-    done
+    rm -f /run/ios-safari-debug-stack/*.lpm 2>/dev/null || true
+    /usr/lib/ios-safari-debug-stack/thunderbolt-usb-stability apply || true
     for d in /sys/bus/usb/devices/*; do
         [ -f "$d/idVendor" ] && [ "$(cat "$d/idVendor" 2>/dev/null)" = "05ac" ] || continue
-        if [ -f "$d/idProduct" ]; then
-            case "$(cat "$d/idProduct" 2>/dev/null)" in
-                12[9a][0-9a-f])
-                    /usr/lib/ios-safari-debug-stack/ios-link-power add "$d" || true
-                    ;;
-            esac
-        fi
         if [ -w "$d/power/control" ]; then
             printf 'on\n' > "$d/power/control" 2>/dev/null || true
         fi

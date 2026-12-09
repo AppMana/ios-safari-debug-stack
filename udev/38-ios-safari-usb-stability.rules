@@ -1,12 +1,8 @@
-# Keep Intel JHL7540 Titan Ridge Thunderbolt/xHCI hierarchy out of runtime D3 suspend
-ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x8086", ATTR{device}=="0x15ea|0x15eb|0x15ec", ATTR{power/control}="on"
-ACTION=="add", SUBSYSTEM=="thunderbolt", ATTR{power/control}="on"
-
-# Physical hub ports do not emit a USB device add event of their own.
-# Suspend SuperSpeed USB3 U1/U2 LPM on the upstream port of any attached iOS device
-# (iPhone, iPad, iPod) and restore its original policy on removal.
-ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="05ac", ATTR{idProduct}=="12[9a][0-9a-f]", RUN+="/usr/lib/ios-safari-debug-stack/ios-link-power add /sys%p"
-ACTION=="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", TEST=="/run/ios-safari-debug-stack/%k.lpm", RUN+="/usr/lib/ios-safari-debug-stack/ios-link-power remove /sys%p"
+# Disable runtime D3 suspend and SuperSpeed USB3 U1/U2 LPM for Thunderbolt
+# controllers and anything that enumerates below Thunderbolt / USB4.
+ACTION=="add|bind", SUBSYSTEM=="thunderbolt", RUN+="/usr/lib/ios-safari-debug-stack/thunderbolt-usb-stability apply"
+ACTION=="add|bind", SUBSYSTEM=="pci", DRIVER=="xhci_hcd|thunderbolt", RUN+="/usr/lib/ios-safari-debug-stack/thunderbolt-usb-stability pci /sys%p"
+ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", RUN+="/usr/lib/ios-safari-debug-stack/thunderbolt-usb-stability usb /sys%p"
 
 # Prevent ModemManager, NetworkManager, and mtp-probe from probing iOS USB devices, and disable USB autosuspend
 ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="05ac", ATTR{idProduct}=="12[9a][0-9a-f]", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{MTP_NO_PROBE}="1", ENV{NM_UNMANAGED}="1", ATTR{power/control}="on"

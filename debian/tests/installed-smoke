@@ -15,4 +15,4 @@ test -f /usr/lib/systemd/system/usbmuxd.service.d/20-ios-safari-no-start-limit.c
 test -f /usr/lib/systemd/network/05-ios-safari-ignore-ipheth.network
 test ! -e /usr/lib/modprobe.d/ios-safari-debug-stack.conf
 test -f /usr/lib/udev/rules.d/38-ios-safari-usb-stability.rules
-test -x /usr/lib/ios-safari-debug-stack/ios-link-power
+test -x /usr/lib/ios-safari-debug-stack/thunderbolt-usb-stability

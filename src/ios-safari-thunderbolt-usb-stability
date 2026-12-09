@@ -1,0 +1,133 @@
+#!/bin/sh
+# Disable runtime D3 suspend and SuperSpeed USB3 U1/U2 LPM for Thunderbolt
+# hierarchies and any USB devices/ports that enumerate below Thunderbolt/USB4.
+set -eu
+
+SYSFS_ROOT=${IOS_SAFARI_SYSFS_ROOT:-/sys}
+TB_DEVICES_DIR=$SYSFS_ROOT/bus/thunderbolt/devices
+
+write_sysfs() {
+    target=$1
+    value=$2
+    if [ -w "$target" ]; then
+        printf '%s\n' "$value" > "$target" 2>/dev/null || true
+    fi
+}
+
+disable_port_lpm() {
+    port=$1
+    policy=$port/usb3_lpm_permit
+    [ -w "$policy" ] || return 0
+    case "$(cat "$policy" 2>/dev/null || true)" in
+        u1|u2|u1_u2)
+            write_sysfs "$policy" 0
+            ;;
+    esac
+}
+
+# Resolve the PCI root of each Thunderbolt controller from its domain device.
+# Discrete controllers (e.g. Alpine/Titan/Maple Ridge) are a PCIe switch where
+# the NHI sits behind downstream+upstream PCI bridges sharing vendor/device.
+thunderbolt_roots() {
+    [ -d "$TB_DEVICES_DIR" ] || return 0
+    for dom in "$TB_DEVICES_DIR"/domain*; do
+        [ -e "$dom" ] || continue
+        nhi=$(readlink -f "$dom/.." 2>/dev/null) || continue
+        parent=$(dirname "$nhi")
+        grand=$(dirname "$parent")
+        if [ -f "$parent/class" ] && [ -f "$grand/class" ] &&
+           [ "$(cat "$parent/class" 2>/dev/null)" = "0x060400" ] &&
+           [ "$(cat "$grand/class" 2>/dev/null)" = "0x060400" ] &&
+           [ "$(cat "$parent/vendor" 2>/dev/null)" = "$(cat "$grand/vendor" 2>/dev/null)" ] &&
+           [ "$(cat "$parent/device" 2>/dev/null)" = "$(cat "$grand/device" 2>/dev/null)" ]; then
+            printf '%s\n' "$grand"
+        else
+            printf '%s\n' "$nhi"
+        fi
+    done | awk '!seen[$0]++'
+}
+
+path_under_thunderbolt() {
+    candidate=$1
+    for root in $(thunderbolt_roots); do
+        case "$candidate" in
+            "$root"|"$root"/*) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+apply_root() {
+    root=$1
+    write_sysfs "$root/power/control" on
+    find "$root" \( -name 'usb3_lpm_permit' -o -path '*/power/control' \) 2>/dev/null | while IFS= read -r attr; do
+        case "$attr" in
+            */usb3_lpm_permit)
+                disable_port_lpm "$(dirname "$attr")"
+                ;;
+            */power/control)
+                devdir=$(dirname "$(dirname "$attr")")
+                # Keep PCI bridges/controllers, Thunderbolt devices, and USB devices active.
+                if [ -f "$devdir/vendor" ] || [ -f "$devdir/idVendor" ] || [ -f "$devdir/authorized" ]; then
+                    write_sysfs "$attr" on
+                fi
+                ;;
+        esac
+    done
+}
+
+apply_all() {
+    for root in $(thunderbolt_roots); do
+        apply_root "$root"
+    done
+    # Also cover integrated USB4 controllers whose tunneled USB3 ports expose usb4_port.
+    for link in "$SYSFS_ROOT"/bus/usb/devices/*/port/usb4_port "$SYSFS_ROOT"/bus/usb/devices/*/*:*/usb*-port*/usb4_port; do
+        [ -e "$link" ] || continue
+        disable_port_lpm "$(dirname "$link")"
+    done
+}
+
+apply_usb() {
+    dev=$(readlink -f "${1%/}" 2>/dev/null) || exit 0
+    under_tb=0
+    if path_under_thunderbolt "$dev"; then
+        under_tb=1
+    elif [ -e "$dev/port/usb4_port" ]; then
+        under_tb=1
+    fi
+    [ "$under_tb" -eq 1 ] || exit 0
+
+    write_sysfs "$dev/power/control" on
+    if [ -e "$dev/port" ]; then
+        port=$(readlink -f "$dev/port" 2>/dev/null) && disable_port_lpm "$port"
+    fi
+    # If this device is a root hub or external hub below Thunderbolt, disable LPM on its ports too.
+    for policy in "$dev"/*:*/usb*-port*/usb3_lpm_permit "$dev"/*:*/*-port*/usb3_lpm_permit; do
+        [ -e "$policy" ] || continue
+        disable_port_lpm "$(dirname "$policy")"
+    done
+}
+
+apply_pci() {
+    dev=$(readlink -f "${1%/}" 2>/dev/null) || exit 0
+    if path_under_thunderbolt "$dev"; then
+        apply_root "$dev"
+    fi
+}
+
+case "${1:-}" in
+    apply)
+        apply_all
+        ;;
+    usb)
+        [ $# -ge 2 ] || exit 2
+        apply_usb "$2"
+        ;;
+    pci)
+        [ $# -ge 2 ] || exit 2
+        apply_pci "$2"
+        ;;
+    *)
+        exit 2
+        ;;
+esac
