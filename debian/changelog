@@ -1,3 +1,12 @@
+ios-safari-debug-stack (0.2.6) noble; urgency=medium
+
+  * Apply the SuperSpeed USB3 U1/U2 link-power policy to all attached iOS
+    devices (05ac:129*/12a*, including USB-C iPhones) rather than only iPads,
+    and apply the Intel JHL7540/Thunderbolt runtime PM policy to existing
+    devices during package configuration.
+
+ -- AppMana Engineering <engineering@appmana.com>  Wed, 09 Dec 2026 10:45:00 -0800
+
 ios-safari-debug-stack (0.2.5) noble; urgency=medium
 
   * Apply the SuperSpeed link-power policy through each attached iPad's
